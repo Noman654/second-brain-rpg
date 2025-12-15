@@ -80,7 +80,7 @@ export function CreateQuestModal() {
                     </DialogDescription>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="space-y-4 py-4">
+                <form onSubmit={handleSubmit} className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-2 scrollbar-thin">
                     <div className="grid gap-2">
                         <Label htmlFor="title">Quest Title</Label>
                         <Input

@@ -159,9 +159,8 @@ export default function HabitsPage() {
                                         <div className="flex items-center gap-3">
                                             <Checkbox
                                                 checked={completedToday}
-                                                onCheckedChange={() => !completedToday && completeHabit(habit.id)}
+                                                onCheckedChange={() => completeHabit(habit.id)}
                                                 className="h-6 w-6"
-                                                disabled={completedToday}
                                             />
                                             <CardTitle className={cn(
                                                 "text-base font-bold",

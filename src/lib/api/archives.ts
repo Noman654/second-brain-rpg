@@ -19,7 +19,7 @@ export async function getArchives(userId: string): Promise<Archive[]> {
     return data || [];
 }
 
-export async function createArchive(archive: ArchiveInsert): Promise<Archive | null> {
+export async function createArchive(archive: ArchiveInsert & { details?: any }): Promise<Archive | null> {
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
         .from('archives')

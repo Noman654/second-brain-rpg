@@ -6,9 +6,9 @@ import * as api from './api';
 
 // Type aliases
 type Profile = Database['public']['Tables']['profiles']['Row'];
-type Area = Database['public']['Tables']['areas']['Row'];
+type Area = Database['public']['Tables']['areas']['Row'] & { current_xp?: number; next_level_xp?: number };
 type Habit = Database['public']['Tables']['habits']['Row'];
-type Archive = Database['public']['Tables']['archives']['Row'];
+type Archive = Database['public']['Tables']['archives']['Row'] & { details?: any };
 type Project = Database['public']['Tables']['projects']['Row'];
 type Milestone = Database['public']['Tables']['milestones']['Row'];
 type Resource = Database['public']['Tables']['resources']['Row'];
@@ -202,9 +202,13 @@ export const useGameStore = create<GameState>()((set, get) => ({
                 ),
             }));
 
-            // Award micro XP for completing milestone
-            if (newIsDone && profile) {
-                await api.addXP(userId, 10);
+            // Award/Deduct micro XP for completing milestone
+            if (profile) {
+                if (newIsDone) {
+                    await api.addXP(userId, 10);
+                } else {
+                    await api.addXP(userId, -10);
+                }
                 get().refreshProfile();
             }
         }
@@ -215,6 +219,42 @@ export const useGameStore = create<GameState>()((set, get) => ({
         const project = projects.find((p) => p.id === projectId);
         if (!project || !userId || !profile) return;
 
+        // Award attribute points & Realm XP
+        const area = areas.find((a) => a.id === project.linked_area_id);
+        if (area) {
+            const attributePoints = Math.floor(project.xp_reward * 0.25);
+            await api.addXP(userId, attributePoints, area.associated_attribute as 'strength' | 'intellect' | 'charisma' | 'wealth');
+
+            // Realm Leveling Logic
+            let currentXp = area.current_xp || 0;
+            let currentLevel = area.current_level || 1;
+            let nextLevelXp = area.next_level_xp || (currentLevel * 100);
+
+            // Add XP (generic calculation: Realm XP = Attribute Points)
+            currentXp += attributePoints;
+
+            // Level Up
+            while (currentXp >= nextLevelXp) {
+                currentXp -= nextLevelXp;
+                currentLevel++;
+                nextLevelXp = Math.floor(currentLevel * 100);
+            }
+
+            // Update Realm
+            const updatedArea = await api.updateArea(area.id, {
+                current_xp: currentXp,
+                current_level: currentLevel,
+                next_level_xp: nextLevelXp
+            } as any);
+
+            if (updatedArea) {
+                set((state) => ({
+                    areas: state.areas.map((a) => (a.id === area.id ? updatedArea : a)),
+                }));
+            }
+        }
+
+        // Mark as completed in database
         await api.completeProject(projectId);
 
         // Archive the project
@@ -223,17 +263,15 @@ export const useGameStore = create<GameState>()((set, get) => ({
             original_id: project.id,
             title: project.title,
             type: 'PROJECT',
-        });
+            details: {
+                milestones: project.milestones,
+                realmTitle: area ? area.title : 'Unknown Realm',
+                realmId: area ? area.id : null
+            }
+        } as any);
 
         // Award XP
         await api.addXP(userId, project.xp_reward);
-
-        // Award attribute points
-        const area = areas.find((a) => a.id === project.linked_area_id);
-        if (area) {
-            const attributePoints = Math.floor(project.xp_reward * 0.25);
-            await api.addXP(userId, attributePoints, area.associated_attribute as 'strength' | 'intellect' | 'charisma' | 'wealth');
-        }
 
         // Refresh
         set((state) => ({
@@ -308,8 +346,31 @@ export const useGameStore = create<GameState>()((set, get) => ({
         if (!habit || !userId || !profile) return;
 
         const today = new Date().toISOString().split('T')[0];
-        if (habit.last_completed_date === today) return; // Already completed
 
+        // Toggle Logic: If already completed today, UNDO it.
+        if (habit.last_completed_date === today) {
+            const updated = await api.undoHabit(habitId);
+            if (updated) {
+                set((state) => ({
+                    habits: state.habits.map((h) => (h.id === habitId ? updated : h)),
+                }));
+
+                // Deduct XP
+                await api.addXP(userId, -habit.xp_reward);
+
+                // Deduct Attribute XP
+                const area = areas.find((a) => a.id === habit.linked_area_id);
+                if (area) {
+                    const attributePoints = Math.floor(habit.xp_reward * 0.25);
+                    await api.addXP(userId, -attributePoints, area.associated_attribute as any);
+                }
+
+                get().refreshProfile();
+            }
+            return;
+        }
+
+        // Normal Completion
         const updated = await api.completeHabit(habitId);
 
         if (updated) {
@@ -320,11 +381,36 @@ export const useGameStore = create<GameState>()((set, get) => ({
             // Award XP
             await api.addXP(userId, habit.xp_reward);
 
-            // Award attribute points
+            // Award attribute points & Realm XP
             const area = areas.find((a) => a.id === habit.linked_area_id);
             if (area) {
                 const attributePoints = Math.floor(habit.xp_reward * 0.25);
                 await api.addXP(userId, attributePoints, area.associated_attribute as 'strength' | 'intellect' | 'charisma' | 'wealth');
+
+                // Realm Leveling Logic
+                let currentXp = area.current_xp || 0;
+                let currentLevel = area.current_level || 1;
+                let nextLevelXp = area.next_level_xp || (currentLevel * 100);
+
+                currentXp += Math.max(1, Math.floor(habit.xp_reward * 0.1)); // Realm gets 10% of habit XP or min 1
+
+                while (currentXp >= nextLevelXp) {
+                    currentXp -= nextLevelXp;
+                    currentLevel++;
+                    nextLevelXp = Math.floor(currentLevel * 100);
+                }
+
+                const updatedArea = await api.updateArea(area.id, {
+                    current_xp: currentXp,
+                    current_level: currentLevel,
+                    next_level_xp: nextLevelXp
+                } as any);
+
+                if (updatedArea) {
+                    set((state) => ({
+                        areas: state.areas.map((a) => (a.id === area.id ? updatedArea : a)),
+                    }));
+                }
             }
 
             get().refreshProfile();

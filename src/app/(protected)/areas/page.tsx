@@ -2,6 +2,7 @@
 
 import { useGameStore } from "@/lib/store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -249,6 +250,13 @@ export default function AreasPage() {
                                                 <Trash2 className="w-3.5 h-3.5" />
                                             </Button>
                                         </div>
+                                    </div>
+                                    <div className="mt-2 space-y-1">
+                                        <div className="flex justify-between text-[10px] text-muted-foreground">
+                                            <span>XP</span>
+                                            <span>{area.current_xp || 0} / {area.next_level_xp || 100}</span>
+                                        </div>
+                                        <Progress value={((area.current_xp || 0) / (area.next_level_xp || 100)) * 100} className="h-1.5" />
                                     </div>
                                 </CardHeader>
                                 <CardContent>

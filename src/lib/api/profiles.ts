@@ -101,21 +101,36 @@ export async function addXP(
         xp_to_next_level = Math.floor(level * 100 * 1.5);
     }
 
+    // Level down logic
+    while (current_xp < 0) {
+        if (level > 1) {
+            level--;
+            // Calculate max XP for this lower level
+            xp_to_next_level = Math.floor(level * 100 * 1.5);
+            // Add the negative balance to the new max
+            current_xp += xp_to_next_level;
+        } else {
+            // Cap at 0 for Level 1
+            current_xp = 0;
+            break;
+        }
+    }
+
     // Update attribute if specified
     const attributeUpdates: Partial<Profile> = {};
     if (attribute) {
         switch (attribute) {
             case 'strength':
-                attributeUpdates.strength = strength + amount;
+                attributeUpdates.strength = Math.max(1, strength + amount);
                 break;
             case 'intellect':
-                attributeUpdates.intellect = intellect + amount;
+                attributeUpdates.intellect = Math.max(1, intellect + amount);
                 break;
             case 'charisma':
-                attributeUpdates.charisma = charisma + amount;
+                attributeUpdates.charisma = Math.max(1, charisma + amount);
                 break;
             case 'wealth':
-                attributeUpdates.wealth = wealth + amount;
+                attributeUpdates.wealth = Math.max(1, wealth + amount);
                 break;
         }
     }
