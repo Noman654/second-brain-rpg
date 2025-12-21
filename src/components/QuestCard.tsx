@@ -80,7 +80,7 @@ export function QuestCard({ project }: QuestCardProps) {
                                 )}
                             </div>
                         </div>
-                        <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity absolute top-2 right-2 bg-background/80 backdrop-blur-sm rounded-md border shadow-sm p-0.5 md:relative md:top-0 md:right-0 md:bg-transparent md:border-0 md:shadow-none md:p-0">
+                        <div className="flex gap-0.5 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity absolute top-2 right-2 bg-background/80 backdrop-blur-sm rounded-md border shadow-sm p-0.5 md:relative md:top-0 md:right-0 md:bg-transparent md:border-0 md:shadow-none md:p-0">
                             <Button variant="ghost" size="icon-sm" className="h-7 w-7 text-muted-foreground hover:text-primary" onClick={() => setIsEditOpen(true)}>
                                 <Pencil className="w-3.5 h-3.5" />
                             </Button>

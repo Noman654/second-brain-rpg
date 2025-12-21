@@ -17,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${inter.className} antialiased h-screen overflow-hidden flex bg-background`}>
+      <body className={`${inter.className} antialiased min-h-screen flex bg-background`}>
         <AuthProvider>
           {children}
         </AuthProvider>

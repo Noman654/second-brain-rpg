@@ -2,7 +2,8 @@
 
 import { useGameStore } from "@/lib/store";
 import { Progress } from "@/components/ui/progress";
-import { Swords, Brain, Users, Coins } from "lucide-react";
+import { Swords, Brain, Users, Coins, Menu } from "lucide-react";
+import { MobileNav } from "./MobileNav";
 
 export function StatsBar() {
     const { profile } = useGameStore();
@@ -20,22 +21,25 @@ export function StatsBar() {
 
     return (
         <div className="border-b bg-background p-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between sticky top-0 z-10 shadow-sm">
-            <div className="flex items-center gap-4">
-                <div className="flex items-center justify-center w-12 h-12 bg-primary text-primary-foreground rounded-full font-bold text-xl ring-2 ring-primary/20">
-                    {level}
+            <div className="flex items-center justify-between md:justify-start gap-4 w-full md:w-auto">
+                <div className="flex items-center gap-3">
+                    <MobileNav />
+                    <div className="flex items-center justify-center w-10 h-10 md:w-12 md:h-12 bg-primary text-primary-foreground rounded-full font-bold text-lg md:text-xl ring-2 ring-primary/20">
+                        {level}
+                    </div>
                 </div>
-                <div className="flex flex-col gap-1 min-w-[200px]">
-                    <div className="flex justify-between text-xs font-medium text-muted-foreground">
+                <div className="flex flex-col gap-1 flex-1 md:min-w-[200px]">
+                    <div className="flex justify-between text-[10px] md:text-xs font-medium text-muted-foreground">
                         <span>XP Progress</span>
                         <span>
                             {currentXP} / {xpToNextLevel}
                         </span>
                     </div>
-                    <Progress value={xpPercentage} className="h-2.5" />
+                    <Progress value={xpPercentage} className="h-2 md:h-2.5" />
                 </div>
             </div>
 
-            <div className="flex items-center gap-6 overflow-x-auto pb-2 md:pb-0">
+            <div className="flex items-center gap-4 md:gap-6 overflow-x-auto pb-2 md:pb-0 no-scrollbar">
                 <AttributeDisplay
                     icon={<Swords className="w-4 h-4 text-red-500" />}
                     label="STR"

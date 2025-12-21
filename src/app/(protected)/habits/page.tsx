@@ -69,13 +69,13 @@ export default function HabitsPage() {
 
     return (
         <div className="max-w-6xl mx-auto space-y-8">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1">
                     <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
                         <Flame className="w-6 h-6 text-orange-500" />
                         Daily Habits
                     </h2>
-                    <p className="text-muted-foreground">
+                    <p className="text-muted-foreground text-sm">
                         Build streaks and earn XP every day. Habits reset at midnight.
                     </p>
                 </div>

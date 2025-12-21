@@ -81,10 +81,8 @@ export function AlliesTracker({ habitId, userStreak, userCompletions }: AlliesTr
 
     return (
         <div className="mt-3 border-t pt-3">
-            <Button
-                variant="ghost"
-                size="sm"
-                className="w-full justify-between h-8 px-2 text-xs"
+            <div
+                className="flex items-center justify-between w-full h-8 px-2 text-xs rounded-md transition-colors hover:bg-muted/50 cursor-pointer group select-none"
                 onClick={() => setExpanded(!expanded)}
             >
                 <span className="flex items-center gap-1.5">
@@ -100,7 +98,7 @@ export function AlliesTracker({ habitId, userStreak, userCompletions }: AlliesTr
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="h-5 w-5"
+                        className="h-5 w-5 hover:bg-muted"
                         onClick={(e) => {
                             e.stopPropagation();
                             setLoading(true);
@@ -144,7 +142,7 @@ export function AlliesTracker({ habitId, userStreak, userCompletions }: AlliesTr
                     </Button>
                     {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </div>
-            </Button>
+            </div>
 
             {expanded && (
                 <div className="mt-2 space-y-2">
