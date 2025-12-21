@@ -47,5 +47,5 @@ We believe productivity is better together. Our **Allies Tracker** allows you to
 Want to help make this even better for everyone? Check out our [CONTRIBUTING.md](./CONTRIBUTING.md) guide. We welcome all levels of developers!
 
 ## 📄 License
-
+J
 This project is open-source under the [MIT License](./LICENSE).
