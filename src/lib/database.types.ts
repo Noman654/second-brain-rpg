@@ -148,6 +148,14 @@ export interface Database {
                     streak: number
                     best_streak: number
                     last_completed_date: string | null
+                    frequency_type: 'daily' | 'weekly' | 'monthly' | 'custom'
+                    frequency_count: number
+                    frequency_period: 'day' | 'week' | 'month'
+                    current_period_completions: number
+                    period_start_date: string | null
+                    total_completions: number
+                    total_missed: number
+                    created_date: string | null
                     created_at: string
                 }
                 Insert: {
@@ -160,6 +168,14 @@ export interface Database {
                     streak?: number
                     best_streak?: number
                     last_completed_date?: string | null
+                    frequency_type?: 'daily' | 'weekly' | 'monthly' | 'custom'
+                    frequency_count?: number
+                    frequency_period?: 'day' | 'week' | 'month'
+                    current_period_completions?: number
+                    period_start_date?: string | null
+                    total_completions?: number
+                    total_missed?: number
+                    created_date?: string | null
                     created_at?: string
                 }
                 Update: {
@@ -172,6 +188,14 @@ export interface Database {
                     streak?: number
                     best_streak?: number
                     last_completed_date?: string | null
+                    frequency_type?: 'daily' | 'weekly' | 'monthly' | 'custom'
+                    frequency_count?: number
+                    frequency_period?: 'day' | 'week' | 'month'
+                    current_period_completions?: number
+                    period_start_date?: string | null
+                    total_completions?: number
+                    total_missed?: number
+                    created_date?: string | null
                     created_at?: string
                 }
             }

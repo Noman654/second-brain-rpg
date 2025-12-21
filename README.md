@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🧠 Second Brain RPG
 
-## Getting Started
+**Gamify Your Journey. Master Your Habits. Build Your Legacy.**
 
-First, run the development server:
+Second Brain RPG is more than just a productivity tool—it's a system designed to help people turn their real-world goals into a rewarding RPG adventure. Whether you're tracking fitness, learning a new language, or building a career, this app makes the process engaging and social.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+![Dashboard Preview](https://via.placeholder.com/800x400?text=Second+Brain+RPG+Dashboard)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 🚀 Built for the Community
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+This project is built to be helpful. No paywalls, no revenue focus—just a tool to help you and your friends stay accountable.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 👥 The "Allies" Feature
+We believe productivity is better together. Our **Allies Tracker** allows you to:
+- **Share Quests**: Link your habits with friends.
+- **Leaderboards**: See streaks ranked by 🥇 medals.
+- **Motivational Pushes**: Real-time updates and "Catch up!" nudges.
 
-## Learn More
+### 📅 Mastering Habits
+- **Dynamic Frequencies**: 1x/day, 3x/week, 2x/month—track your life exactly as it happens.
+- **Deep Stats**: Completion rates, total completions, and missed day tracking.
+- **RPG Rewards**: Earn XP and level up your core attributes: 💪 Strength, 🧠 Intellect, 🤝 Charisma, and 💰 Wealth.
 
-To learn more about Next.js, take a look at the following resources:
+## 🛠️ Setup in 5 Minutes
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. **Clone & Install**:
+   ```bash
+   git clone https://github.com/mohdnauman/second-brain-rpg.git
+   cd second-brain-rpg
+   npm install
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+2. **Database Setup**:
+   - Create a project on [Supabase](https://supabase.com).
+   - Run the [setup.sql](./setup.sql) script in the SQL Editor.
 
-## Deploy on Vercel
+3. **Environments**:
+   - Copy `.env.local` contents and add your Supabase keys.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+4. **Launch**:
+   ```bash
+   npm run dev
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 🤝 Join the Party
+
+Want to help make this even better for everyone? Check out our [CONTRIBUTING.md](./CONTRIBUTING.md) guide. We welcome all levels of developers!
+
+## 📄 License
+
+This project is open-source under the [MIT License](./LICENSE).

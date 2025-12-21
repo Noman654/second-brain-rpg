@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 const NAV_ITEMS = [
     { label: "Quests", icon: Sword, href: "/", description: "Active Projects" },
@@ -28,23 +29,32 @@ export function Sidebar() {
                 <h1 className="font-bold text-lg tracking-tight">Second Brain RPG</h1>
             </div>
 
-            <nav className="flex-1 p-4 space-y-2">
-                {NAV_ITEMS.map((item) => (
-                    <Link
-                        key={item.href}
-                        href={item.href}
-                        className={cn(
-                            "flex items-center gap-3 px-4 py-3 rounded-lg transition-all hover:bg-secondary group",
-                            pathname === item.href ? "bg-secondary font-medium shadow-sm ring-1 ring-border" : "text-muted-foreground"
-                        )}
-                    >
-                        <item.icon className={cn("w-5 h-5", pathname === item.href ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} />
-                        <div>
-                            <div className={cn("text-sm", pathname === item.href ? "text-foreground" : "")}>{item.label}</div>
-                        </div>
-                    </Link>
-                ))}
-            </nav>
+            <TooltipProvider>
+                <nav className="flex-1 p-4 space-y-2">
+                    {NAV_ITEMS.map((item) => (
+                        <Tooltip key={item.href} delayDuration={300}>
+                            <TooltipTrigger asChild>
+                                <Link
+                                    href={item.href}
+                                    className={cn(
+                                        "flex items-center gap-3 px-4 py-3 rounded-lg transition-all hover:bg-secondary group",
+                                        pathname === item.href ? "bg-secondary font-medium shadow-sm ring-1 ring-border" : "text-muted-foreground"
+                                    )}
+                                >
+                                    <item.icon className={cn("w-5 h-5", pathname === item.href ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} />
+                                    <div>
+                                        <div className={cn("text-sm", pathname === item.href ? "text-foreground" : "")}>{item.label}</div>
+                                    </div>
+                                </Link>
+                            </TooltipTrigger>
+                            <TooltipContent side="right" className="max-w-xs">
+                                <p className="font-medium">{item.label}</p>
+                                <p className="text-xs text-muted-foreground">{item.description}</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    ))}
+                </nav>
+            </TooltipProvider>
 
             {/* User Menu */}
             <div className="p-4 border-t space-y-3">

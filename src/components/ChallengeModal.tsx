@@ -13,15 +13,16 @@ interface ChallengeModalProps {
     title: string;
     xpReward: number;
     linkedAreaId: string;
+    habitId: string;
 }
 
-export function ChallengeModal({ open, onOpenChange, title, xpReward, linkedAreaId }: ChallengeModalProps) {
+export function ChallengeModal({ open, onOpenChange, title, xpReward, linkedAreaId, habitId }: ChallengeModalProps) {
     const { friends, sendChallenge } = useGameStore();
     const [sending, setSending] = useState<string | null>(null); // friendId being sent to
 
     const handleSend = async (friendId: string) => {
         setSending(friendId);
-        const success = await sendChallenge(friendId, 'habit_challenge', title, { xpReward, linkedAreaId });
+        const success = await sendChallenge(friendId, 'habit_challenge', title, { xpReward, linkedAreaId, habitId });
         setSending(null);
         if (success) {
             // maybe show a toast or just changing button state

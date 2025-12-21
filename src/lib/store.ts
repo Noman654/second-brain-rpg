@@ -66,7 +66,7 @@ interface GameState {
     deleteArea: (id: string) => Promise<void>;
 
     // Habits
-    createHabit: (title: string, linkedAreaId: string, xpReward?: number) => Promise<void>;
+    createHabit: (title: string, linkedAreaId: string, xpReward?: number, frequency?: { type: 'daily' | 'weekly' | 'monthly' | 'custom', count: number, period: 'day' | 'week' | 'month' }) => Promise<void>;
     completeHabit: (habitId: string) => Promise<void>;
     deleteHabit: (habitId: string) => Promise<void>;
 
@@ -132,6 +132,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
                 loading: false,
                 initialized: true,
             });
+
+            // Background tasks:
+            api.syncPendingShares(userId).catch(console.error);
         } catch (error) {
             console.error('Error initializing store:', error);
             set({ loading: false });
@@ -324,15 +327,22 @@ export const useGameStore = create<GameState>()((set, get) => ({
     },
 
     // Habits
-    createHabit: async (title, linkedAreaId, xpReward = 25) => {
+    createHabit: async (title, linkedAreaId, xpReward = 25, frequency = { type: 'daily' as const, count: 1, period: 'day' as const }) => {
         const { userId } = get();
         if (!userId) return;
+
+        const today = new Date().toISOString().split('T')[0];
 
         const habit = await api.createHabit({
             user_id: userId,
             title,
             linked_area_id: linkedAreaId,
             xp_reward: xpReward,
+            frequency_type: frequency.type,
+            frequency_count: frequency.count,
+            frequency_period: frequency.period,
+            current_period_completions: 0,
+            period_start_date: today,
         });
 
         if (habit) {
@@ -483,7 +493,17 @@ export const useGameStore = create<GameState>()((set, get) => ({
     sendChallenge: async (friendId, type, title, data) => {
         const { userId } = get();
         if (!userId) return false;
-        return await api.sendChallenge(userId, friendId, type, title, data);
+
+        // Send the challenge notification
+        const success = await api.sendChallenge(userId, friendId, type, title, data);
+
+        // If it's a habit challenge, also create a habit_share record
+        if (success && type === 'habit_challenge' && data.habitId) {
+            const habitSharesApi = await import('./api/habitShares');
+            await habitSharesApi.createHabitShare(userId, friendId, data.habitId, title);
+        }
+
+        return success;
     },
 
     acceptChallenge: async (notification) => {
@@ -493,6 +513,15 @@ export const useGameStore = create<GameState>()((set, get) => ({
         // Create the habit based on challenge data
         if (notification.type === 'habit_challenge') {
             await get().createHabit(notification.title, notification.data.linkedAreaId, notification.data.xpReward);
+
+            // Find the newly created habit and link it to the share
+            const { habits } = get();
+            const newHabit = habits.find(h => h.title === notification.title);
+
+            if (newHabit && notification.data.shareId) {
+                const habitSharesApi = await import('./api/habitShares');
+                await habitSharesApi.acceptHabitShare(notification.data.shareId, newHabit.id);
+            }
         }
 
         // Delete notification after accepting

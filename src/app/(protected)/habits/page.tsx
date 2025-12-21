@@ -14,6 +14,10 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/lib/database.types";
 import { ChallengeModal } from "@/components/ChallengeModal";
+import { FrequencySelector, type FrequencyConfig } from "@/components/FrequencySelector";
+import { getHabitProgress, getStreakLabel, getCompletionRate } from "@/lib/api/habits";
+import { Progress } from "@/components/ui/progress";
+import { AlliesTracker } from "@/components/AlliesTracker";
 
 type Habit = Database['public']['Tables']['habits']['Row'];
 
@@ -26,25 +30,32 @@ export default function HabitsPage() {
     const [title, setTitle] = useState("");
     const [areaId, setAreaId] = useState("");
     const [xpReward, setXpReward] = useState("25");
+    const [frequency, setFrequency] = useState<FrequencyConfig>({
+        type: 'daily',
+        count: 1,
+        period: 'day'
+    });
 
     const [challengeData, setChallengeData] = useState({
         open: false,
         title: "",
         xpReward: 25,
-        linkedAreaId: ""
+        linkedAreaId: "",
+        habitId: "" // Add habitId to track which habit is being shared
     });
 
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
 
-        await createHabit(title, areaId, parseInt(xpReward) || 25);
+        await createHabit(title, areaId, parseInt(xpReward) || 25, frequency);
 
         setLoading(false);
         setCreateOpen(false);
         setTitle("");
         setAreaId("");
         setXpReward("25");
+        setFrequency({ type: 'daily', count: 1, period: 'day' });
     };
 
     const getAreaForHabit = (habit: Habit) => {
@@ -110,6 +121,8 @@ export default function HabitsPage() {
                                 </Select>
                             </div>
 
+                            <FrequencySelector value={frequency} onChange={setFrequency} />
+
                             <div className="grid gap-2">
                                 <Label>XP Reward</Label>
                                 <Select value={xpReward} onValueChange={setXpReward}>
@@ -119,7 +132,9 @@ export default function HabitsPage() {
                                     <SelectContent>
                                         <SelectItem value="10">10 XP (Easy)</SelectItem>
                                         <SelectItem value="25">25 XP (Medium)</SelectItem>
+                                        <SelectItem value="35">35 XP (Weekly)</SelectItem>
                                         <SelectItem value="50">50 XP (Hard)</SelectItem>
+                                        <SelectItem value="100">100 XP (Monthly)</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -178,7 +193,8 @@ export default function HabitsPage() {
                                                     open: true,
                                                     title: habit.title,
                                                     xpReward: habit.xp_reward || 25,
-                                                    linkedAreaId: habit.linked_area_id || ""
+                                                    linkedAreaId: habit.linked_area_id || "",
+                                                    habitId: habit.id // Pass the habit ID
                                                 })}
                                                 title="Challenge Friend"
                                             >
@@ -202,6 +218,13 @@ export default function HabitsPage() {
                                                 {area.title}
                                             </Badge>
                                         )}
+                                        {/* Frequency badge */}
+                                        <Badge variant="secondary" className="text-[10px]">
+                                            {habit.frequency_type === 'daily' && '📅 Daily'}
+                                            {habit.frequency_type === 'weekly' && `📅 ${habit.frequency_count}x/week`}
+                                            {habit.frequency_type === 'monthly' && `📅 ${habit.frequency_count}x/month`}
+                                            {habit.frequency_type === 'custom' && `📅 ${habit.frequency_count}x/${habit.frequency_period}`}
+                                        </Badge>
                                         {habit.target_minutes && (
                                             <Badge variant="secondary" className="text-[10px]">
                                                 <Clock className="w-2.5 h-2.5 mr-1" />
@@ -214,6 +237,22 @@ export default function HabitsPage() {
                                         </Badge>
                                     </div>
 
+                                    {/* Progress bar for weekly/monthly habits */}
+                                    {habit.frequency_type !== 'daily' && (
+                                        <div className="space-y-1">
+                                            <div className="flex items-center justify-between text-xs">
+                                                <span className="text-muted-foreground">{getHabitProgress(habit)}</span>
+                                                <span className="font-medium">
+                                                    {Math.round((habit.current_period_completions / habit.frequency_count) * 100)}%
+                                                </span>
+                                            </div>
+                                            <Progress
+                                                value={(habit.current_period_completions / habit.frequency_count) * 100}
+                                                className="h-1.5"
+                                            />
+                                        </div>
+                                    )}
+
                                     <div className="flex items-center justify-between text-sm">
                                         <div className="flex items-center gap-1">
                                             <Flame className={cn(
@@ -224,7 +263,7 @@ export default function HabitsPage() {
                                                 "font-bold",
                                                 habit.streak > 0 ? "text-orange-500" : "text-muted-foreground"
                                             )}>
-                                                {habit.streak} day streak
+                                                {habit.streak} {getStreakLabel(habit)}
                                             </span>
                                         </div>
                                         {habit.best_streak > 0 && (
@@ -234,6 +273,24 @@ export default function HabitsPage() {
                                             </div>
                                         )}
                                     </div>
+
+                                    {/* Statistics */}
+                                    <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t">
+                                        <div className="flex gap-3">
+                                            <span>✓ {habit.total_completions || 0} total</span>
+                                            {(habit.total_missed || 0) > 0 && (
+                                                <span>⚠️ {habit.total_missed} missed</span>
+                                            )}
+                                        </div>
+                                        <span className="font-medium">{getCompletionRate(habit)}% rate</span>
+                                    </div>
+
+                                    {/* Allies Tracker */}
+                                    <AlliesTracker
+                                        habitId={habit.id}
+                                        userStreak={habit.streak}
+                                        userCompletions={habit.total_completions || 0}
+                                    />
                                 </CardContent>
                             </Card>
                         );
@@ -247,6 +304,7 @@ export default function HabitsPage() {
                 title={challengeData.title}
                 xpReward={challengeData.xpReward}
                 linkedAreaId={challengeData.linkedAreaId}
+                habitId={challengeData.habitId}
             />
         </div>
     );
