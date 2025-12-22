@@ -8,13 +8,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, Wand2, Loader2 } from "lucide-react";
+import { useWebLLM } from "@/components/providers/WebLLMProvider";
 
 type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'EPIC';
 
 export function CreateQuestModal() {
     const [open, setOpen] = useState(false);
     const { createProject, areas } = useGameStore();
+    const { generateResponse, engine, isLoading: isModelLoading, progress: downloadProgress, loadModel } = useWebLLM();
 
     const [title, setTitle] = useState("");
     const [areaId, setAreaId] = useState("");
@@ -22,6 +24,34 @@ export function CreateQuestModal() {
     const [milestonesText, setMilestonesText] = useState("");
     const [deadline, setDeadline] = useState("");
     const [loading, setLoading] = useState(false);
+    const [isThinking, setIsThinking] = useState(false);
+
+    const handleBreakdown = async () => {
+        if (!title.trim()) return;
+        if (!engine) return; // Button disabled or UI shows state usually, but safe guard.
+
+        setIsThinking(true);
+        try {
+            const prompt = `Break down the task "${title}" into 3-5 concise, actionable sub-tasks. Return ONLY a JSON array of strings. Example: ["Step 1", "Step 2"]. Do not include markdown code blocks.`;
+            const result = await generateResponse([
+                { role: "user", content: prompt }
+            ]);
+
+            // Clean up potentially messy JSON
+            const cleanJson = result.replace(/```json/g, '').replace(/```/g, '').trim();
+            const tasks: string[] = JSON.parse(cleanJson);
+
+            if (Array.isArray(tasks)) {
+                setMilestonesText(tasks.join('\n'));
+            }
+        } catch (error) {
+            console.error("Failed to breakdown task:", error);
+            // Fallback for simple errors
+            setMilestonesText("- Research requirements\n- Create project draft\n- Review and finalize");
+        } finally {
+            setIsThinking(false);
+        }
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -74,7 +104,7 @@ export function CreateQuestModal() {
             </DialogTrigger>
             <DialogContent className="sm:max-w-[500px]">
                 <DialogHeader>
-                    <DialogTitle>It's Dangerous to Go Alone</DialogTitle>
+                    <DialogTitle>It&apos;s Dangerous to Go Alone</DialogTitle>
                     <DialogDescription>
                         Create a new quest. Link it to an element to gain attribute points.
                     </DialogDescription>
@@ -136,9 +166,46 @@ export function CreateQuestModal() {
                     </div>
 
                     <div className="grid gap-2">
-                        <Label>Milestones (One per line)</Label>
+                        <div className="flex justify-between items-center">
+                            <Label>Milestones (One per line)</Label>
+                            <div className="flex gap-2 items-center">
+                                {engine ? (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={handleBreakdown}
+                                        disabled={isThinking || !title}
+                                        className="h-6 text-xs gap-1 text-primary hover:text-primary/80"
+                                    >
+                                        {isThinking ? <Loader2 className="w-3 h-3 animate-spin" /> : <Wand2 className="w-3 h-3" />}
+                                        Generate Sub-tasks
+                                    </Button>
+                                ) : (
+                                    isModelLoading ? (
+                                        <div className="flex items-center gap-2">
+                                            <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />
+                                            <span className="text-[10px] text-muted-foreground">
+                                                Loading AI... {Math.round(downloadProgress)}%
+                                            </span>
+                                        </div>
+                                    ) : (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => loadModel()}
+                                            className="h-6 text-xs gap-1 border-dashed"
+                                        >
+                                            <Wand2 className="w-3 h-3" />
+                                            Activate AI Helper
+                                        </Button>
+                                    )
+                                )}
+                            </div>
+                        </div>
                         <Textarea
-                            placeholder="- API Setup&#10;- Auth Implementation&#10;- Database Schema"
+                            placeholder={!engine ? "Activate the AI helper above to auto-generate steps." : "- API Setup\n- Auth Implementation\n- Database Schema"}
                             value={milestonesText}
                             onChange={e => setMilestonesText(e.target.value)}
                             className="min-h-[100px]"
@@ -146,11 +213,11 @@ export function CreateQuestModal() {
                         />
                     </div>
 
-                    <Button type="submit" className="w-full" disabled={loading}>
+                    <Button type="submit" className="w-full" disabled={loading || isThinking}>
                         {loading ? "Creating..." : "Accept Quest"}
                     </Button>
                 </form>
             </DialogContent>
-        </Dialog>
+        </Dialog >
     );
 }

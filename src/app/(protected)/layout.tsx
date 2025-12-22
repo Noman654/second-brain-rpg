@@ -27,7 +27,7 @@ export default function ProtectedLayout({
     };
 
     return (
-        <>
+        <div className="flex min-h-screen">
             <WelcomeModal open={showWelcome} onClose={handleCloseWelcome} />
             <Sidebar />
             <main className="flex-1 flex flex-col min-h-screen">
@@ -38,6 +38,6 @@ export default function ProtectedLayout({
                     </GameDataProvider>
                 </div>
             </main>
-        </>
+        </div>
     );
 }

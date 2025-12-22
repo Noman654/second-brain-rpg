@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   description: "Gamified PARA Method",
 };
 
+import { WebLLMProvider } from '@/components/providers/WebLLMProvider';
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -17,9 +19,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${inter.className} antialiased min-h-screen flex bg-background`}>
+      <body className={inter.className} suppressHydrationWarning>
         <AuthProvider>
-          {children}
+          <WebLLMProvider>
+            {children}
+          </WebLLMProvider>
         </AuthProvider>
       </body>
     </html>
