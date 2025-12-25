@@ -20,7 +20,7 @@ export default function GemmaChat() {
     const [chatLoading, setChatLoading] = useState(false);
 
     // WebLLM Context
-    const { engine, isLoading: isModelLoading, progress: downloadProgress, loadingText, loadModel, error: modelError } = useWebLLM();
+    const { isModelLoaded, isLoading: isModelLoading, progress: downloadProgress, loadingText, loadModel, error: modelError, generateResponse } = useWebLLM();
 
     const scrollAreaRef = useRef<HTMLDivElement>(null);
 
@@ -39,7 +39,7 @@ export default function GemmaChat() {
 
     const handleSend = async () => {
         if (!input.trim()) return;
-        if (backend === 'webllm' && !engine) return;
+        if (backend === 'webllm' && !isModelLoaded) return;
 
         const userMessage = input.trim();
         setInput('');
@@ -47,14 +47,12 @@ export default function GemmaChat() {
         setChatLoading(true);
 
         try {
-            if (backend === 'webllm' && engine) {
-                const response = await engine.chat.completions.create({
-                    messages: [
-                        ...messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.content })),
-                        { role: 'user', content: userMessage }
-                    ] as any,
-                });
-                const reply = response.choices[0]?.message?.content || "";
+            if (backend === 'webllm' && isModelLoaded) {
+                // Use remote API via provider
+                const reply = await generateResponse([
+                    ...messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.content })),
+                    { role: 'user', content: userMessage }
+                ]);
                 setMessages(prev => [...prev, { role: 'model', content: reply }]);
             } else if (backend === 'ollama') {
                 // Ollama Integration
@@ -105,15 +103,15 @@ export default function GemmaChat() {
 
                 {backend === 'webllm' && (
                     <>
-                        {!engine && !isModelLoading && (
+                        {!isModelLoaded && !isModelLoading && (
                             <div className="flex flex-col gap-4 p-4 border rounded-md bg-muted/20 items-center text-center">
                                 <p className="text-sm text-muted-foreground">
-                                    Load <b>Gemma (Edge Optimized)</b> directly in your browser using WebGPU.
+                                    Connect to <b>Remote AI Helper</b> (Powered by Hugging Face).
                                     <br />
-                                    First load will download ~1.4GB of data.
+                                    Instant access, no download required.
                                 </p>
                                 <Button onClick={loadModel} className="w-full">
-                                    Load Model (WebLLM)
+                                    Connect Remote AI
                                 </Button>
                             </div>
                         )}
@@ -191,12 +189,12 @@ export default function GemmaChat() {
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={
                             backend === 'webllm'
-                                ? (engine ? "Type a message..." : "Load model to chat")
+                                ? (isModelLoaded ? "Type a message..." : "Connect to AI to chat")
                                 : "Message Ollama..."
                         }
-                        disabled={chatLoading || (backend === 'webllm' && !engine)}
+                        disabled={chatLoading || (backend === 'webllm' && !isModelLoaded)}
                     />
-                    <Button type="submit" disabled={chatLoading || (backend === 'webllm' && !engine)}>
+                    <Button type="submit" disabled={chatLoading || (backend === 'webllm' && !isModelLoaded)}>
                         <Send className="h-4 w-4" />
                         <span className="sr-only">Send</span>
                     </Button>

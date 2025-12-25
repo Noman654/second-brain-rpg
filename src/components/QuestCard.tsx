@@ -52,6 +52,13 @@ export function QuestCard({ project }: QuestCardProps) {
         }
     };
 
+
+    // Simple markdown parser for milestone text
+    const parseMarkdown = (text: string) => {
+        // Convert **text** to <strong>text</strong>
+        return text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    };
+
     return (
         <>
             <Card className={cn(
@@ -111,12 +118,11 @@ export function QuestCard({ project }: QuestCardProps) {
                                 <label
                                     htmlFor={milestone.id}
                                     className={cn(
-                                        "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer group-hover/milestone:text-primary transition-colors",
+                                        "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer flex-1",
                                         milestone.is_done && "line-through text-muted-foreground"
                                     )}
-                                >
-                                    {milestone.text}
-                                </label>
+                                    dangerouslySetInnerHTML={{ __html: parseMarkdown(milestone.text) }}
+                                />
                             </div>
                         ))}
                     </div>
@@ -134,7 +140,7 @@ export function QuestCard({ project }: QuestCardProps) {
                         </div>
                     )}
                 </CardFooter>
-            </Card>
+            </Card >
 
             <EditQuestModal project={project} open={isEditOpen} onOpenChange={setIsEditOpen} />
         </>

@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useGameStore } from "@/lib/store";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -11,12 +12,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { PlusCircle, Wand2, Loader2 } from "lucide-react";
 import { useWebLLM } from "@/components/providers/WebLLMProvider";
 
-type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'EPIC';
+// Define the Difficulty type if not imported
+type Difficulty = "EASY" | "MEDIUM" | "HARD" | "EPIC";
 
 export function CreateQuestModal() {
     const [open, setOpen] = useState(false);
     const { createProject, areas } = useGameStore();
-    const { generateResponse, engine, isLoading: isModelLoading, progress: downloadProgress, loadModel } = useWebLLM();
+    const { generateResponse, isModelLoaded, isLoading: isModelLoading, progress: downloadProgress, loadModel } = useWebLLM();
 
     const [title, setTitle] = useState("");
     const [areaId, setAreaId] = useState("");
@@ -25,28 +27,71 @@ export function CreateQuestModal() {
     const [deadline, setDeadline] = useState("");
     const [loading, setLoading] = useState(false);
     const [isThinking, setIsThinking] = useState(false);
+    const [loadingMessage, setLoadingMessage] = useState("");
+
+    // RPG-themed loading messages
+    const loadingMessages = [
+        "Consulting the Archives...",
+        "Rolling for Intelligence check...",
+        "Summoning task spirits...",
+        "Decoding ancient scrolls...",
+        "Calculated XP reward...",
+        "Mapping the quest path..."
+    ];
+
+    useEffect(() => {
+        let interval: NodeJS.Timeout;
+        if (isThinking) {
+            setLoadingMessage(loadingMessages[0]);
+            let index = 0;
+            interval = setInterval(() => {
+                index = (index + 1) % loadingMessages.length;
+                setLoadingMessage(loadingMessages[index]);
+            }, 2500);
+        }
+        return () => clearInterval(interval);
+    }, [isThinking]);
 
     const handleBreakdown = async () => {
         if (!title.trim()) return;
-        if (!engine) return; // Button disabled or UI shows state usually, but safe guard.
+        if (!isModelLoaded) return;
 
         setIsThinking(true);
         try {
-            const prompt = `Break down the task "${title}" into 3-5 concise, actionable sub-tasks. Return ONLY a JSON array of strings. Example: ["Step 1", "Step 2"]. Do not include markdown code blocks.`;
+            // Ultra-simple prompt for small model
+            // const prompt = `Break down the task "${title}" into 3 - 10 concise, actionable sub - tasks.Return ONLY a Milestone strings like  'milestone 1 \n milestone 2 \n milestone 3'.`;
+            const prompt = `Break the task '${title}' into 3-10 short milestones. \n Return ONLY the milestone names, one per line. No Numbering, no labels, no explanations, no extra text`;
+            // const prompt1 = `List 3-10 steps to: ${title}`;
+
             const result = await generateResponse([
                 { role: "user", content: prompt }
             ]);
 
-            // Clean up potentially messy JSON
-            const cleanJson = result.replace(/```json/g, '').replace(/```/g, '').trim();
-            const tasks: string[] = JSON.parse(cleanJson);
+            console.log("Raw AI response:", result);
 
-            if (Array.isArray(tasks)) {
-                setMilestonesText(tasks.join('\n'));
+            // Check if AI says no breakdown needed
+            if (result.toLowerCase().includes('no breakdown needed') ||
+                result.toLowerCase().includes("doesn't need") ||
+                result.toLowerCase().includes('simple enough')) {
+                setMilestonesText(""); // Clear milestones if task is simple
+                return;
             }
+
+            // Parse multiline response - each line is a task
+            const tasks = result
+                .split('\n')
+                .map(line => line.trim())
+                .filter(line => line.length > 0)
+                .map(line => line.replace(/^[-*•\d\.]+\s+/, '')) // Remove bullets/numbers
+                .filter(line => line.length > 0);
+
+            if (tasks.length === 0) {
+                throw new Error("No tasks found");
+            }
+
+            setMilestonesText(tasks.join('\n'));
         } catch (error) {
             console.error("Failed to breakdown task:", error);
-            // Fallback for simple errors
             setMilestonesText("- Research requirements\n- Create project draft\n- Review and finalize");
         } finally {
             setIsThinking(false);
@@ -169,55 +214,52 @@ export function CreateQuestModal() {
                         <div className="flex justify-between items-center">
                             <Label>Milestones (One per line)</Label>
                             <div className="flex gap-2 items-center">
-                                {engine ? (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={handleBreakdown}
-                                        disabled={isThinking || !title}
-                                        className="h-6 text-xs gap-1 text-primary hover:text-primary/80"
-                                    >
-                                        {isThinking ? <Loader2 className="w-3 h-3 animate-spin" /> : <Wand2 className="w-3 h-3" />}
-                                        Generate Sub-tasks
-                                    </Button>
-                                ) : (
-                                    isModelLoading ? (
-                                        <div className="flex items-center gap-2">
-                                            <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />
-                                            <span className="text-[10px] text-muted-foreground">
-                                                Loading AI... {Math.round(downloadProgress)}%
-                                            </span>
-                                        </div>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={handleBreakdown}
+                                    disabled={isThinking || !title}
+                                    className="h-8 gap-2 text-muted-foreground hover:text-foreground"
+                                >
+                                    {isThinking ? (
+                                        <>
+                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                            Generating...
+                                        </>
                                     ) : (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => loadModel()}
-                                            className="h-6 text-xs gap-1 border-dashed"
-                                        >
-                                            <Wand2 className="w-3 h-3" />
-                                            Activate AI Helper
-                                        </Button>
-                                    )
-                                )}
+                                        <>
+                                            <Wand2 className="h-3 w-3" />
+                                            Generate Sub-tasks
+                                        </>
+                                    )}
+                                </Button>
                             </div>
                         </div>
-                        <Textarea
-                            placeholder={!engine ? "Activate the AI helper above to auto-generate steps." : "- API Setup\n- Auth Implementation\n- Database Schema"}
-                            value={milestonesText}
-                            onChange={e => setMilestonesText(e.target.value)}
-                            className="min-h-[100px]"
-                            required
-                        />
+                        <div className="relative">
+                            <Textarea
+                                placeholder={isThinking ? loadingMessage : "- API Setup\n- Auth Implementation\n- Database Schema"}
+                                value={milestonesText}
+                                onChange={e => setMilestonesText(e.target.value)}
+                                className="min-h-[100px] transition-all"
+                                disabled={isThinking}
+                            />
+                            {isThinking && (
+                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                    <p className="text-sm text-muted-foreground animate-pulse bg-background/80 px-4 py-2 rounded-md">
+                                        {loadingMessage}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
                     </div>
+
 
                     <Button type="submit" className="w-full" disabled={loading || isThinking}>
                         {loading ? "Creating..." : "Accept Quest"}
                     </Button>
                 </form>
             </DialogContent>
-        </Dialog >
+        </Dialog>
     );
 }

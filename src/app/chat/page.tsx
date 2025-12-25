@@ -13,9 +13,8 @@ export default function ChatPage() {
             <GemmaChat />
             <div className="mt-8 text-center text-sm text-muted-foreground max-w-2xl mx-auto">
                 <p>
-                    This chat runs entirely in your browser using Google&apos;s Gemma 3 1B model (via MediaPipe).
-                    The model weights (~530MB) are downloaded to your device cache on first load.
-                    No data is sent to a server for inference.
+                    This chat runs using a Remote API (Hugging Face) for instant access.
+                    No huge downloads required.
                 </p>
             </div>
         </div>
