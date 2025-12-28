@@ -147,3 +147,53 @@ export async function updateProject(projectId: string, updates: ProjectUpdate): 
     }
     return data;
 }
+
+export async function addMilestone(projectId: string, text: string, position: number): Promise<Milestone | null> {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+        .from('milestones')
+        .insert({
+            project_id: projectId,
+            text,
+            position,
+            is_done: false
+        })
+        .select()
+        .single();
+
+    if (error) {
+        console.error('Error adding milestone:', error);
+        return null;
+    }
+    return data;
+}
+
+export async function deleteMilestone(milestoneId: string): Promise<boolean> {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase
+        .from('milestones')
+        .delete()
+        .eq('id', milestoneId);
+
+    if (error) {
+        console.error('Error deleting milestone:', error);
+        return false;
+    }
+    return true;
+}
+
+export async function updateMilestone(milestoneId: string, text: string): Promise<Milestone | null> {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+        .from('milestones')
+        .update({ text })
+        .eq('id', milestoneId)
+        .select()
+        .single();
+
+    if (error) {
+        console.error('Error updating milestone:', error);
+        return null;
+    }
+    return data;
+}

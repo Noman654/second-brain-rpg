@@ -142,7 +142,7 @@ export function QuestCard({ project }: QuestCardProps) {
                 </CardFooter>
             </Card >
 
-            <EditQuestModal project={project} open={isEditOpen} onOpenChange={setIsEditOpen} />
+            <EditQuestModal project={project} milestones={project.milestones} open={isEditOpen} onOpenChange={setIsEditOpen} />
         </>
     );
 }

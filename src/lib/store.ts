@@ -57,6 +57,9 @@ interface GameState {
     createProject: (project: Omit<api.ProjectWithMilestones, 'id' | 'user_id' | 'created_at' | 'is_completed' | 'milestones'>, milestones: { text: string }[]) => Promise<void>;
     updateProject: (projectId: string, updates: Partial<Project>) => Promise<void>;
     toggleMilestone: (milestoneId: string, projectId: string) => Promise<void>;
+    addMilestone: (projectId: string, text: string) => Promise<void>;
+    deleteMilestone: (milestoneId: string, projectId: string) => Promise<void>;
+    updateMilestone: (milestoneId: string, projectId: string, text: string) => Promise<void>;
     completeProject: (projectId: string) => Promise<void>;
     deleteProject: (projectId: string) => Promise<void>;
 
@@ -214,6 +217,56 @@ export const useGameStore = create<GameState>()((set, get) => ({
                 }
                 get().refreshProfile();
             }
+        }
+    },
+
+    addMilestone: async (projectId: string, text: string) => {
+        const { projects } = get();
+        const project = projects.find(p => p.id === projectId);
+        if (!project) return;
+
+        const maxPosition = project.milestones.reduce((max, m) => Math.max(max, m.position || 0), -1);
+        const newMilestone = await api.addMilestone(projectId, text, maxPosition + 1);
+
+        if (newMilestone) {
+            set((state) => ({
+                projects: state.projects.map((p) =>
+                    p.id === projectId
+                        ? { ...p, milestones: [...p.milestones, newMilestone] }
+                        : p
+                ),
+            }));
+        }
+    },
+
+    deleteMilestone: async (milestoneId: string, projectId: string) => {
+        const success = await api.deleteMilestone(milestoneId);
+        if (success) {
+            set((state) => ({
+                projects: state.projects.map((p) =>
+                    p.id === projectId
+                        ? { ...p, milestones: p.milestones.filter((m) => m.id !== milestoneId) }
+                        : p
+                ),
+            }));
+        }
+    },
+
+    updateMilestone: async (milestoneId: string, projectId: string, text: string) => {
+        const updated = await api.updateMilestone(milestoneId, text);
+        if (updated) {
+            set((state) => ({
+                projects: state.projects.map((p) =>
+                    p.id === projectId
+                        ? {
+                            ...p,
+                            milestones: p.milestones.map((m) =>
+                                m.id === milestoneId ? updated : m
+                            ),
+                        }
+                        : p
+                ),
+            }));
         }
     },
 
