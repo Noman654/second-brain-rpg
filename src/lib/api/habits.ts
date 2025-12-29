@@ -303,3 +303,132 @@ export function getCompletionRate(habit: Habit): number {
     const rate = Math.min(100, Math.round((habit.total_completions / expectedCompletions) * 100));
     return rate;
 }
+
+// Backfill a habit completion for the most recent missed period
+export async function backfillHabitCompletion(habitId: string): Promise<Habit | null> {
+    const supabase = getSupabaseClient();
+
+    // Get current habit
+    const { data: habit, error: fetchError } = await supabase
+        .from('habits')
+        .select('*')
+        .eq('id', habitId)
+        .single();
+
+    if (fetchError || !habit) {
+        console.error('Error fetching habit:', fetchError);
+        return null;
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+
+    // Determine the backfill date based on frequency type
+    let backfillDate: string;
+
+    if (habit.frequency_type === 'daily') {
+        // For daily habits, backfill yesterday
+        const yesterday = new Date(Date.now() - 86400000);
+        backfillDate = yesterday.toISOString().split('T')[0];
+
+        // Don't allow backfilling if already completed yesterday or today
+        if (habit.last_completed_date === today || habit.last_completed_date === backfillDate) {
+            return habit;
+        }
+    } else if (habit.frequency_type === 'weekly' || (habit.frequency_type === 'custom' && habit.frequency_period === 'week')) {
+        // For weekly habits, check if we're in a new week and the previous week wasn't completed
+        const periodStart = habit.period_start_date ? new Date(habit.period_start_date) : new Date();
+        const daysSinceStart = Math.floor((new Date().getTime() - periodStart.getTime()) / (1000 * 60 * 60 * 24));
+
+        // If we're in a new week and didn't meet the goal last week
+        if (daysSinceStart >= 7 && habit.current_period_completions < habit.frequency_count) {
+            // Set backfill date to last day of previous week
+            const lastWeek = new Date(Date.now() - (daysSinceStart * 86400000));
+            backfillDate = lastWeek.toISOString().split('T')[0];
+        } else {
+            return habit; // Can't backfill if still in current week or already met goal
+        }
+    } else if (habit.frequency_type === 'monthly' || (habit.frequency_type === 'custom' && habit.frequency_period === 'month')) {
+        // For monthly habits, check if we're in a new month and the previous month wasn't completed
+        const periodStart = habit.period_start_date ? new Date(habit.period_start_date) : new Date();
+        const currentDate = new Date();
+
+        // If we're in a new month and didn't meet the goal last month
+        if (currentDate.getMonth() !== periodStart.getMonth() || currentDate.getFullYear() !== periodStart.getFullYear()) {
+            if (habit.current_period_completions < habit.frequency_count) {
+                // Set backfill date to last day of previous month
+                const lastMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 0);
+                backfillDate = lastMonth.toISOString().split('T')[0];
+            } else {
+                return habit; // Already met goal last month
+            }
+        } else {
+            return habit; // Still in current month
+        }
+    } else {
+        return habit; // Unsupported frequency type
+    }
+
+    // Calculate new streak
+    let newStreak = habit.streak;
+    if (habit.frequency_type === 'daily') {
+        // For daily habits, restore the streak
+        newStreak = habit.streak + 1;
+    } else {
+        // For weekly/monthly, increment streak since we're completing the previous period
+        newStreak = habit.streak + 1;
+    }
+
+    const newBestStreak = Math.max(habit.best_streak, newStreak);
+    const newTotalCompletions = (habit.total_completions || 0) + 1;
+
+    // Update the habit
+    const { data, error } = await supabase
+        .from('habits')
+        .update({
+            streak: newStreak,
+            best_streak: newBestStreak,
+            last_completed_date: backfillDate,
+            total_completions: newTotalCompletions,
+            // For weekly/monthly, we need to increment the previous period's completions
+            // But since we're in a new period, we just mark it as if the goal was met
+        })
+        .eq('id', habitId)
+        .select()
+        .single();
+
+    if (error) {
+        console.error('Error backfilling habit:', error);
+        return null;
+    }
+    return data;
+}
+
+// Get a human-readable "last updated" string
+export function getLastUpdatedText(habit: Habit): string {
+    if (!habit.last_completed_date) return 'Never';
+
+    const lastCompleted = new Date(habit.last_completed_date);
+    const today = new Date();
+    const yesterday = new Date(Date.now() - 86400000);
+
+    const lastCompletedStr = lastCompleted.toISOString().split('T')[0];
+    const todayStr = today.toISOString().split('T')[0];
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+
+    if (lastCompletedStr === todayStr) {
+        return 'Today';
+    } else if (lastCompletedStr === yesterdayStr) {
+        return 'Yesterday';
+    } else {
+        const daysDiff = Math.floor((today.getTime() - lastCompleted.getTime()) / (1000 * 60 * 60 * 24));
+        if (daysDiff < 7) {
+            return `${daysDiff} days ago`;
+        } else if (daysDiff < 30) {
+            const weeks = Math.floor(daysDiff / 7);
+            return `${weeks} ${weeks === 1 ? 'week' : 'weeks'} ago`;
+        } else {
+            const months = Math.floor(daysDiff / 30);
+            return `${months} ${months === 1 ? 'month' : 'months'} ago`;
+        }
+    }
+}

@@ -9,13 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Flame, PlusCircle, Trash2, Trophy, Clock, Zap, Send } from "lucide-react";
+import { Flame, PlusCircle, Trash2, Trophy, Clock, Zap, Send, History } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/lib/database.types";
 import { ChallengeModal } from "@/components/ChallengeModal";
 import { FrequencySelector, type FrequencyConfig } from "@/components/FrequencySelector";
-import { getHabitProgress, getStreakLabel, getCompletionRate } from "@/lib/api/habits";
+import { getHabitProgress, getStreakLabel, getCompletionRate, getLastUpdatedText } from "@/lib/api/habits";
 import { Progress } from "@/components/ui/progress";
 import { AlliesTracker } from "@/components/AlliesTracker";
 
@@ -24,7 +24,7 @@ type Habit = Database['public']['Tables']['habits']['Row'];
 export default function HabitsPage() {
     const [createOpen, setCreateOpen] = useState(false);
     const [loading, setLoading] = useState(false);
-    const { habits, areas, createHabit, completeHabit, deleteHabit } = useGameStore();
+    const { habits, areas, createHabit, completeHabit, backfillHabit, deleteHabit } = useGameStore();
 
     // Form state
     const [title, setTitle] = useState("");
@@ -266,11 +266,29 @@ export default function HabitsPage() {
                                                 {habit.streak} {getStreakLabel(habit)}
                                             </span>
                                         </div>
-                                        {habit.best_streak > 0 && (
-                                            <div className="flex items-center gap-1 text-muted-foreground text-xs">
-                                                <Trophy className="w-3 h-3" />
-                                                Best: {habit.best_streak}
-                                            </div>
+                                        <div className="flex items-center gap-2">
+                                            {habit.best_streak > 0 && (
+                                                <div className="flex items-center gap-1 text-muted-foreground text-xs">
+                                                    <Trophy className="w-3 h-3" />
+                                                    Best: {habit.best_streak}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Last Updated */}
+                                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                        <span>Last updated: {getLastUpdatedText(habit)}</span>
+                                        {!completedToday && habit.streak === 0 && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-6 text-xs gap-1 text-primary hover:text-primary"
+                                                onClick={() => backfillHabit(habit.id)}
+                                            >
+                                                <History className="w-3 h-3" />
+                                                Backfill
+                                            </Button>
                                         )}
                                     </div>
 

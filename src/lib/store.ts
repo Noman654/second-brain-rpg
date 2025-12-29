@@ -71,6 +71,7 @@ interface GameState {
     // Habits
     createHabit: (title: string, linkedAreaId: string, xpReward?: number, frequency?: { type: 'daily' | 'weekly' | 'monthly' | 'custom', count: number, period: 'day' | 'week' | 'month' }) => Promise<void>;
     completeHabit: (habitId: string) => Promise<void>;
+    backfillHabit: (habitId: string) => Promise<void>;
     deleteHabit: (habitId: string) => Promise<void>;
 
     // Resources
@@ -176,10 +177,36 @@ export const useGameStore = create<GameState>()((set, get) => ({
     },
 
     updateProject: async (projectId, updates) => {
+        const { projects, userId, profile } = get();
+        const project = projects.find(p => p.id === projectId);
+        if (!project || !userId) return;
+
+        // Calculate old status
+        const completedCount = project.milestones.filter(m => m.is_done).length;
+        const oldMilestoneXp = project.milestones.length > 0
+            ? Math.floor((project.xp_reward || 0) / project.milestones.length)
+            : 0;
+        const oldEarnedXp = completedCount * oldMilestoneXp;
+
         const updated = await api.updateProject(projectId, updates);
         if (updated) {
+            const newProject = { ...project, ...updated };
+
+            // Calculate new status
+            const newMilestoneXp = newProject.milestones.length > 0
+                ? Math.floor((newProject.xp_reward || 0) / newProject.milestones.length)
+                : 0;
+            const newEarnedXp = completedCount * newMilestoneXp;
+
+            // Rebalance XP
+            const xpDelta = newEarnedXp - oldEarnedXp;
+            if (xpDelta !== 0 && profile) {
+                await api.addXP(userId, xpDelta);
+                get().refreshProfile();
+            }
+
             set((state) => ({
-                projects: state.projects.map((p) => (p.id === projectId ? { ...p, ...updated } : p)),
+                projects: state.projects.map((p) => (p.id === projectId ? newProject : p)),
             }));
         }
     },
@@ -208,12 +235,16 @@ export const useGameStore = create<GameState>()((set, get) => ({
                 ),
             }));
 
-            // Award/Deduct micro XP for completing milestone
+            // Award/Deduct dynamic XP for completing milestone
             if (profile) {
+                const milestoneXP = project.milestones.length > 0
+                    ? Math.floor(project.xp_reward / project.milestones.length)
+                    : 0;
+
                 if (newIsDone) {
-                    await api.addXP(userId, 10);
+                    await api.addXP(userId, milestoneXP);
                 } else {
-                    await api.addXP(userId, -10);
+                    await api.addXP(userId, -milestoneXP);
                 }
                 get().refreshProfile();
             }
@@ -221,18 +252,40 @@ export const useGameStore = create<GameState>()((set, get) => ({
     },
 
     addMilestone: async (projectId: string, text: string) => {
-        const { projects } = get();
+        const { projects, userId, profile } = get();
         const project = projects.find(p => p.id === projectId);
-        if (!project) return;
+        if (!project || !userId) return;
+
+        // Calculate old earned XP
+        const completedCount = project.milestones.filter(m => m.is_done).length;
+        const oldMilestoneXp = project.milestones.length > 0
+            ? Math.floor(project.xp_reward / project.milestones.length)
+            : 0;
+        const oldEarnedXp = completedCount * oldMilestoneXp;
 
         const maxPosition = project.milestones.reduce((max, m) => Math.max(max, m.position || 0), -1);
         const newMilestone = await api.addMilestone(projectId, text, maxPosition + 1);
 
         if (newMilestone) {
+            const currentMilestones = project.milestones;
+            const currentXpReward = project.xp_reward;
+            const updatedMilestones = [...currentMilestones, newMilestone];
+
+            // Calculate new earned XP
+            const newMilestoneXp = Math.floor(currentXpReward / updatedMilestones.length);
+            const newEarnedXp = completedCount * newMilestoneXp;
+
+            // Rebalance XP
+            const xpDelta = newEarnedXp - oldEarnedXp;
+            if (xpDelta !== 0 && profile) {
+                await api.addXP(userId, xpDelta);
+                get().refreshProfile();
+            }
+
             set((state) => ({
                 projects: state.projects.map((p) =>
                     p.id === projectId
-                        ? { ...p, milestones: [...p.milestones, newMilestone] }
+                        ? { ...p, milestones: updatedMilestones }
                         : p
                 ),
             }));
@@ -240,12 +293,40 @@ export const useGameStore = create<GameState>()((set, get) => ({
     },
 
     deleteMilestone: async (milestoneId: string, projectId: string) => {
+        const { projects, userId, profile } = get();
+        const project = projects.find(p => p.id === projectId);
+        if (!project || !userId) return;
+
+        // Calculate old earned XP
+        const completedMilestones = project.milestones.filter(m => m.is_done);
+        const oldMilestoneXp = project.milestones.length > 0
+            ? Math.floor(project.xp_reward / project.milestones.length)
+            : 0;
+        const oldEarnedXp = completedMilestones.length * oldMilestoneXp;
+
         const success = await api.deleteMilestone(milestoneId);
         if (success) {
+            const updatedMilestones = project.milestones.filter((m) => m.id !== milestoneId);
+            const isDeletingCompleted = completedMilestones.some(m => m.id === milestoneId);
+            const newCompletedCount = isDeletingCompleted ? completedMilestones.length - 1 : completedMilestones.length;
+
+            // Calculate new earned XP
+            const newMilestoneXp = updatedMilestones.length > 0
+                ? Math.floor(project.xp_reward / updatedMilestones.length)
+                : 0;
+            const newEarnedXp = newCompletedCount * newMilestoneXp;
+
+            // Rebalance XP
+            const xpDelta = newEarnedXp - oldEarnedXp;
+            if (xpDelta !== 0 && profile) {
+                await api.addXP(userId, xpDelta);
+                get().refreshProfile();
+            }
+
             set((state) => ({
                 projects: state.projects.map((p) =>
                     p.id === projectId
-                        ? { ...p, milestones: p.milestones.filter((m) => m.id !== milestoneId) }
+                        ? { ...p, milestones: updatedMilestones }
                         : p
                 ),
             }));
@@ -489,6 +570,58 @@ export const useGameStore = create<GameState>()((set, get) => ({
         }
     },
 
+    backfillHabit: async (habitId) => {
+        const { habits, areas, userId, profile } = get();
+        const habit = habits.find((h) => h.id === habitId);
+        if (!habit || !userId || !profile) return;
+
+        // Call the backfill API
+        const updated = await api.backfillHabitCompletion(habitId);
+
+        if (updated) {
+            set((state) => ({
+                habits: state.habits.map((h) => (h.id === habitId ? updated : h)),
+            }));
+
+            // Award XP for the backfilled completion
+            await api.addXP(userId, habit.xp_reward);
+
+            // Award attribute points & Realm XP
+            const area = areas.find((a) => a.id === habit.linked_area_id);
+            if (area) {
+                const attributePoints = Math.floor(habit.xp_reward * 0.25);
+                await api.addXP(userId, attributePoints, area.associated_attribute as 'strength' | 'intellect' | 'charisma' | 'wealth');
+
+                // Realm Leveling Logic
+                let currentXp = area.current_xp || 0;
+                let currentLevel = area.current_level || 1;
+                let nextLevelXp = area.next_level_xp || (currentLevel * 100);
+
+                currentXp += Math.max(1, Math.floor(habit.xp_reward * 0.1));
+
+                while (currentXp >= nextLevelXp) {
+                    currentXp -= nextLevelXp;
+                    currentLevel++;
+                    nextLevelXp = Math.floor(currentLevel * 100);
+                }
+
+                const updatedArea = await api.updateArea(area.id, {
+                    current_xp: currentXp,
+                    current_level: currentLevel,
+                    next_level_xp: nextLevelXp
+                } as any);
+
+                if (updatedArea) {
+                    set((state) => ({
+                        areas: state.areas.map((a) => (a.id === area.id ? updatedArea : a)),
+                    }));
+                }
+            }
+
+            get().refreshProfile();
+        }
+    },
+
     // Resources
     createResource: async (title, content, tags, link, linkedAreaId) => {
         const { userId } = get();
@@ -547,14 +680,19 @@ export const useGameStore = create<GameState>()((set, get) => ({
         const { userId } = get();
         if (!userId) return false;
 
-        // Send the challenge notification
-        const success = await api.sendChallenge(userId, friendId, type, title, data);
-
-        // If it's a habit challenge, also create a habit_share record
-        if (success && type === 'habit_challenge' && data.habitId) {
+        // If it's a habit challenge, create a habit_share record first to get the shareId
+        let shareId: string | undefined;
+        if (type === 'habit_challenge' && data.habitId) {
             const habitSharesApi = await import('./api/habitShares');
-            await habitSharesApi.createHabitShare(userId, friendId, data.habitId, title);
+            const share = await habitSharesApi.createHabitShare(userId, friendId, data.habitId, title);
+            if (share) {
+                shareId = share.id;
+            }
         }
+
+        // Send the challenge notification with the shareId included
+        const notificationData = shareId ? { ...data, shareId } : data;
+        const success = await api.sendChallenge(userId, friendId, type, title, notificationData);
 
         return success;
     },

@@ -21,6 +21,7 @@ interface AllyData {
     completions: number;
     status: 'pending' | 'accepted' | 'declined';
     isUser?: boolean;
+    isSenderView?: boolean; // Track if we are the sender of this share
 }
 
 export function AlliesTracker({ habitId, userStreak, userCompletions }: AlliesTrackerProps) {
@@ -37,7 +38,8 @@ export function AlliesTracker({ habitId, userStreak, userCompletions }: AlliesTr
                     username: share.recipientUsername,
                     streak: share.recipientStreak || 0,
                     completions: share.recipientCompletions || 0,
-                    status: share.status
+                    status: share.status,
+                    isSenderView: share.isSenderView
                 }));
                 setAllies(allyData);
             } catch (error) {
@@ -58,7 +60,8 @@ export function AlliesTracker({ habitId, userStreak, userCompletions }: AlliesTr
         ...allies.filter(a => a.status === 'accepted')
     ].sort((a, b) => b.streak - a.streak || b.completions - a.completions);
 
-    const pendingAllies = allies.filter(a => a.status === 'pending');
+    // Only show pending allies where we are the sender (waiting for them to accept)
+    const pendingAllies = allies.filter(a => a.status === 'pending' && a.isSenderView);
     const userRank = allParticipants.findIndex(p => p.isUser) + 1;
     const maxStreak = Math.max(...allParticipants.map(p => p.streak), 1);
 
@@ -111,7 +114,8 @@ export function AlliesTracker({ habitId, userStreak, userCompletions }: AlliesTr
                                         username: share.recipientUsername,
                                         streak: share.recipientStreak || 0,
                                         completions: share.recipientCompletions || 0,
-                                        status: share.status
+                                        status: share.status,
+                                        isSenderView: share.isSenderView
                                     }));
                                     setAllies(allyData);
                                 } catch (error) {
