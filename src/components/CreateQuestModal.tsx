@@ -60,20 +60,45 @@ export function CreateQuestModal() {
 
     const handleBreakdown = async () => {
         if (!title.trim()) return;
-        if (!isModelLoaded) return;
+
+        // Use Cloud API, so no need to check isModelLoaded strictly, 
+        // but we can check if we are in "cloud mode" if we had a toggle. 
+        // For now, we default to Cloud 4b as requested.
 
         setIsThinking(true);
         try {
-            // Ultra-simple prompt for small model
-            // const prompt = `Break down the task "${title}" into 3 - 10 concise, actionable sub - tasks.Return ONLY a Milestone strings like  'milestone 1 \n milestone 2 \n milestone 3'.`;
-            const prompt = `Break the task '${title}' into 3-10 short milestones. \n Return ONLY the milestone names, one per line. No Numbering, no labels, no explanations, no extra text`;
-            // const prompt1 = `List 3-10 steps to: ${title}`;
+            // Specialized System Prompt for Quest Generation
+            const systemPrompt = `You are an expert Quest Designer and Project Manager for a gamified productivity app.
+Your goal is to break down a main quest (task) into actionable milestones.
 
-            const result = await generateResponse([
-                { role: "user", content: prompt }
-            ]);
+Rules:
+1. Determine the count based on complexity (typically 3-8).
+2. **CRITICAL**: Group related actions into single High-Level Milestones.
+   - Example: Instead of "Write Intro", "Write Body", "Write Conclusion", use ONE milestone: "Draft the Full Content".
+   - Example: Instead of "Proofread", "Edit", "Format", use ONE milestone: "Review and Polish".
+3. Return ONLY the list of milestones (one per line).
+4. No numbering, no bullet points.
+5. If the task is trivial, strictly reply: "No breakdown needed".`;
 
-            console.log("Raw AI response:", result);
+            const userPrompt = `Break down this quest: "${title}"`;
+
+            const response = await fetch('/api/ollama', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    model: 'gemma3:4b-cloud',
+                    messages: [
+                        { role: 'user', content: userPrompt }
+                    ],
+                    system: systemPrompt
+                })
+            });
+
+            const data = await response.json();
+            if (data.error) throw new Error(data.error);
+
+            const result = data.message?.content || "";
+            console.log("AI Response:", result);
 
             // Check if AI says no breakdown needed
             if (result.toLowerCase().includes('no breakdown needed') ||
@@ -86,19 +111,21 @@ export function CreateQuestModal() {
             // Parse multiline response - each line is a task
             const tasks = result
                 .split('\n')
-                .map(line => line.trim())
-                .filter(line => line.length > 0)
-                .map(line => line.replace(/^[-*•\d\.]+\s+/, '')) // Remove bullets/numbers
-                .filter(line => line.length > 0);
+                .map((line: string) => line.trim())
+                .filter((line: string) => line.length > 0)
+                .map((line: string) => line.replace(/^[-*•\d\.]+\s+/, '')) // Remove bullets/numbers if AI added them
+                .filter((line: string) => line.length > 0);
 
             if (tasks.length === 0) {
+                // If parsing failed or empty, fallback
                 throw new Error("No tasks found");
             }
 
             setMilestonesText(tasks.join('\n'));
         } catch (error) {
             console.error("Failed to breakdown task:", error);
-            setMilestonesText("- Research requirements\n- Create project draft\n- Review and finalize");
+            // Fallback
+            setMilestonesText("Research requirements\nCreate project draft\nReview and finalize");
         } finally {
             setIsThinking(false);
         }
@@ -119,21 +146,40 @@ export function CreateQuestModal() {
             }
         }
 
-        // Generate milestones using AI
+        // Generate milestones using AI (Cloud)
         setShowTemplates(false);
         setIsThinking(true);
 
         try {
-            const result = await generateResponse([
-                { role: "user", content: template.aiPrompt }
-            ]);
+            const systemPrompt = `You are an expert Quest Designer. 
+Your goal is to generate specific milestones for a quest template.
+Rules:
+1. Return ONLY the list of milestones.
+2. One milestone per line.
+3. No numbering or bullets.`;
+
+            const response = await fetch('/api/ollama', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    model: 'gemma3:4b-cloud',
+                    messages: [
+                        { role: 'user', content: template.aiPrompt }
+                    ],
+                    system: systemPrompt
+                })
+            });
+
+            const data = await response.json();
+            if (data.error) throw new Error(data.error);
+            const result = data.message?.content || "";
 
             const tasks = result
                 .split('\n')
-                .map(line => line.trim())
-                .filter(line => line.length > 0)
-                .map(line => line.replace(/^[-*•\d\.]+\s+/, ''))
-                .filter(line => line.length > 0);
+                .map((line: string) => line.trim())
+                .filter((line: string) => line.length > 0)
+                .map((line: string) => line.replace(/^[-*•\d\.]+\s+/, ''))
+                .filter((line: string) => line.length > 0);
 
             if (tasks.length > 0) {
                 setMilestonesText(tasks.join('\n'));

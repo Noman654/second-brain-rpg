@@ -25,7 +25,7 @@ export default function GemmaChat() {
     const scrollAreaRef = useRef<HTMLDivElement>(null);
 
     const [backend, setBackend] = useState<'webllm' | 'ollama'>('webllm');
-    const [ollamaModel, setOllamaModel] = useState('gemma2:2b');
+    const [ollamaModel, setOllamaModel] = useState('gemma3:4b-cloud'); // Default to cloud model
 
     useEffect(() => {
         // Scroll to bottom when messages change
@@ -48,14 +48,14 @@ export default function GemmaChat() {
 
         try {
             if (backend === 'webllm' && isModelLoaded) {
-                // Use remote API via provider
+                // Use remote API via provider (WebLLM)
                 const reply = await generateResponse([
                     ...messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.content })),
                     { role: 'user', content: userMessage }
                 ]);
                 setMessages(prev => [...prev, { role: 'model', content: reply }]);
             } else if (backend === 'ollama') {
-                // Ollama Integration
+                // Cloud Ollama API (now at /api/ollama)
                 const response = await fetch('/api/ollama', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -96,7 +96,7 @@ export default function GemmaChat() {
                             onClick={() => setBackend('ollama')}
                             size="sm"
                         >
-                            Or (Ollama)
+                            Cloud (Ollama)
                         </Button>
                     </div>
                 </div>
@@ -139,8 +139,8 @@ export default function GemmaChat() {
                             onChange={(e) => setOllamaModel(e.target.value)}
                             className="h-8 w-40"
                         />
-                        <div className="text-xs text-muted-foreground ml-2">
-                            Ensure <code>ollama serve</code> is running.
+                        <div className="text-xs text-muted-foreground ml-auto">
+                            Requires <code> OLLAMA_CLOUD_API_KEY</code> env var.
                         </div>
                     </div>
                 )}
@@ -190,7 +190,7 @@ export default function GemmaChat() {
                         placeholder={
                             backend === 'webllm'
                                 ? (isModelLoaded ? "Type a message..." : "Connect to AI to chat")
-                                : "Message Ollama..."
+                                : "Message Cloud Ollama..."
                         }
                         disabled={chatLoading || (backend === 'webllm' && !isModelLoaded)}
                     />
