@@ -17,13 +17,14 @@ type HabitShare = {
 export async function getHabitShares(habitId: string) {
     const supabase = getSupabaseClient();
 
-    // Get shares where this habit is the sender OR recipient
+    // Get shares where this habit is the sender (all statuses - we want to show pending ones we sent)
     const { data: senderShares } = await supabase
         .from('habit_shares')
         .select('*')
         .eq('sender_habit_id', habitId)
         .order('shared_at', { ascending: false });
 
+    // Get shares where this habit is the recipient (ONLY accepted - we don't want to show pending ones we received)
     const { data: recipientShares } = await supabase
         .from('habit_shares')
         .select('*')

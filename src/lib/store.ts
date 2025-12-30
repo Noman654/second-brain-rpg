@@ -215,7 +215,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
         const { projects, userId, profile } = get();
         const project = projects.find((p) => p.id === projectId);
         const milestone = project?.milestones.find((m) => m.id === milestoneId);
-        if (!milestone || !userId) return;
+        if (!milestone || !userId || !project) return;
 
         const newIsDone = !milestone.is_done;
         const updated = await api.toggleMilestone(milestoneId, newIsDone);
